@@ -1,0 +1,35 @@
+[project]
+name = "aldebaran-demo"
+version = "0.1.0"
+description = "Demonstração local de ETL e análise comercial com dados sintéticos"
+requires-python = ">=3.11"
+dependencies = [
+  "duckdb>=2.0.0,<3.0.0",
+  "pyarrow>=26.0.0,<27.0.0",
+  "xlrd>=2.0.2,<3.0.0",
+  "xlwt>=1.3.0,<2.0.0",
+]
+
+[project.scripts]
+mapaestvd-etl = "mapaestvd_etl.cli:main"
+aldebaran = "mapaestvd_etl.demo:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2.0,<10.0.0",
+  "ruff>=0.17.6,<0.18.0",
+  "xlwt>=1.3.0,<2.0.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.uv]
+package = true

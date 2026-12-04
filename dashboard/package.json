@@ -1,0 +1,15 @@
+{
+  "name": "aldebaran-dashboard-checks",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:browser": "node tests/browser.cjs",
+    "test:hvac": "node tests/hvac-logistics.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

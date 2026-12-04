@@ -1,0 +1,86 @@
+{
+  "contract_version": 3,
+  "report_family": "MapaEstVd",
+  "filename": {
+    "pattern": "^MapaEstVdQ(?P<trimestre>[1-4])A(?P<ano>20[0-9]{2})\\.xls$",
+    "extension_case_insensitive": true,
+    "discovery_scope": "top_level_files_only"
+  },
+  "source_layout": {
+    "sheet_name": "MapaEstVd",
+    "effective_data_columns": 16,
+    "trailing_format_only_columns_ignored": true,
+    "row_types": [
+      "report_header",
+      "responsible_header",
+      "group_marker",
+      "column_header",
+      "detail",
+      "article_subtotal",
+      "report_total",
+      "report_summary",
+      "blank",
+      "unknown"
+    ]
+  },
+  "field_mapping": {
+    "ID": {"column_1_based": 1, "rule": "digits before first ' - ', remove leading zeros only"},
+    "Artigo": {"column_1_based": 1, "rule": "inherit from recognized Artigo: marker"},
+    "Produto": {"column_1_based": 1, "rule": "description after first ' - '"},
+    "Responsavel": {"column_1_based": 1, "source_header": "Responsável: ...", "rule": "inherit from each Responsável header until the next one; attach to every subsequent detail row", "sqlite_storage": "TEXT", "provenance_line": "Responsavel_linha_origem (staging only)"},
+    "Un.": {"column_1_based": 6, "source_header": "Unidade", "sqlite_column": "Unidade", "sqlite_storage": "TEXT"},
+    "Qtd.": {"column_1_based": 7, "sqlite_column": "QtdTexto", "sqlite_helper_column": "QtdX10000", "sqlite_storage": "scaled INTEGER and exact decimal TEXT", "scale": 4},
+    "Emissão": {"column_1_based": 8, "sqlite_column": "Emissao", "rule": "Excel date using workbook datemode", "sqlite_storage": "YYYY-MM-DD"},
+    "Protocolo": {"column_1_based": 9, "sqlite_storage": "TEXT"},
+    "NF": {"column_1_based": 10, "source_header": "NF Nº", "sqlite_storage": "TEXT"},
+    "Valor": {"column_1_based": 14, "sqlite_column": "ValorTexto", "sqlite_helper_column": "ValorCentavos", "sqlite_storage": "integer cents and exact decimal TEXT", "scale": 2},
+    "ProdutoTextoOriginal": {"column_1_based": 1, "storage": "staging only"},
+    "Responsavel_linha_origem": {"storage": "staging only", "rule": "physical source row of the latest Responsável header"}
+  },
+  "sqlite_fact": {
+    "table": "fato_item_documento",
+    "column_order": [
+      "ID", "Artigo", "Produto", "Unidade", "QtdTexto", "QtdX10000",
+      "Emissao", "Protocolo", "NF", "ValorTexto", "ValorCentavos", "Responsavel",
+      "releaseId", "execucaoCargaId", "arquivoSha256", "arquivoNome", "linhaOrigem"
+    ],
+    "auxiliary_columns_follow_measure": true,
+    "lineage_columns_follow_business_and_measure_columns": true,
+    "multiword_identifier_style": "camelCase"
+  },
+  "excluded_fields": [
+    {"source_column_1_based": 4, "source_header": "Qtd. Estoque", "reason": "not part of the sales fact"},
+    {"source_sheet": "MapaEstVd", "reason": "fixed source sheet; abaOrigem excluded from the fact contract"}
+  ],
+  "identity": {
+    "business_grain": "one source detail row per sale item",
+    "technical_key": ["arquivoSha256", "linhaOrigem"],
+    "never_deduplicate_by": ["ID", "Protocolo+NF+ID"]
+  },
+  "numeric_policy": {
+    "parquet_quantity": "DECIMAL(18,4)",
+    "parquet_value": "DECIMAL(18,2)",
+    "sqlite_quantity_scale": 10000,
+    "sqlite_value_scale": 100,
+    "reject_excess_precision": true,
+    "preserve_negative_values": true,
+    "article_subtotal_reconciliation": "use the XLS cell's displayed numeric scale; retain raw cells in staging"
+  },
+  "quality_policy": {
+    "all_nonempty_rows_must_be_classified": true,
+    "unknown_row_blocks_publication": true,
+    "dates_outside_filename_quarter_block_publication": true,
+    "every_detail_requires_responsible_context": true,
+    "responsible_context_scope": "latest non-empty Responsável header through the next Responsável header",
+    "coverage_completeness_claimed": false,
+    "unknown_branch_and_filters_recorded": true,
+    "unverified_scope_quality_status": "nao_certificada",
+    "commercial_subtotal_difference": "record warning; never alter detail facts"
+  },
+  "lifecycle": {
+    "source_original_retention": "permanent",
+    "published_parquet_retention": "permanent",
+    "failed_attempt_parquet_retention_days": 30,
+    "backup_restore": "out of scope"
+  }
+}

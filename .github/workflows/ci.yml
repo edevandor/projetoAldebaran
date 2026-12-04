@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    name: Python ${{ matrix.python-version }} · lint e testes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Configurar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.12
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Instalar dependências travadas
+        run: uv sync --locked --group dev
+
+      - name: Lint Python
+        run: uv run --locked ruff check src tests dashboard/pipelines scripts
+
+      - name: Testes pytest
+        run: uv run --locked pytest tests
+
+      - name: Testes unittest dos pipelines de dashboard
+        run: uv run --locked python -m unittest discover -s dashboard/tests -p 'test_*.py'
+
+  synthetic-demo:
+    name: Demonstração sintética, dashboards e pacote
+    needs: python-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Configurar uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.12
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Instalar dependências travadas
+        run: uv sync --locked --group dev
+
+      - name: Gerar e validar a demonstração sintética
+        run: uv run --locked aldebaran demo
+
+      - name: Verificar warehouse e domínio HVAC
+        run: |
+          uv run --locked mapaestvd-etl verify
+          uv run --locked mapaestvd-etl hvac-verify
+          uv run --locked mapaestvd-etl legacy-verify
+
+      - name: Verificar release dos cinco dashboards
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$(realpath dashboard/entregas/atual)"
+          case "$release" in
+            "$GITHUB_WORKSPACE"/dashboard/build/releases/*) ;;
+            *) echo "A release atual aponta para fora de dashboard/build/releases" >&2; exit 1 ;;
+          esac
+          test -s "$release/data/snapshot.json"
+          test "$(find "$release/dashboards" -maxdepth 1 -type f -name '*.html' | wc -l)" -eq 5
+          test -s "$release/cinco-dashboards.zip"
+          unzip -t "$release/cinco-dashboards.zip"
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Instalar Playwright travado
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Instalar Chromium e dependências do runner
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+
+      - name: Validar dashboards no navegador offline
+        working-directory: dashboard
+        env:
+          BROWSER_ARTIFACTS_DIR: ${{ runner.temp }}/aldebaran-browser-artifacts
+        run: |
+          npm run test:browser
+          npm run test:hvac
+
+      - name: Validar pacote de fontes
+        run: uv run --locked python scripts/package_demo.py "$RUNNER_TEMP/aldebaran-demo.zip"

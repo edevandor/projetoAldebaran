@@ -1,0 +1,9 @@
+.hvac .logistics-controls { flex-wrap:wrap; margin:14px 0; }
+.hvac .logistics-controls label { display:flex; flex-direction:column; gap:7px; font-size:10px; color:var(--muted); }
+.hvac #component-filters { display:flex; flex-wrap:wrap; align-items:end; gap:14px; width:100%; }
+.hvac #component-filters[hidden],.hvac .logistics-controls[hidden],.hvac #model-sort-label[hidden] { display:none; }
+.hvac .logistics-controls select,.hvac .logistics-controls input { max-width:250px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px; }
+.hvac .logistics-freshness { color:#c2bbc9; font-size:11px; line-height:1.7; border-left:3px solid var(--orange); padding:8px 12px; }
+.hvac.component-view .chart-grid { display:none; }
+.hvac.component-view .table-wrap { max-height:580px; }
+.hvac.component-view td:nth-child(2) { text-align:left; min-width:240px; }
